@@ -1,4 +1,4 @@
-# SlopCodeSkill
+# Slop-Free-Feature
 
 An experiment in keeping a long-running, agent-built project maintainable. It's motivated by
 [SlopCodeBench](https://arxiv.org/abs/2603.24755). That paper found that agent code

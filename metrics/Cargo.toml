@@ -1,0 +1,22 @@
+[package]
+name = "slop-metrics"
+version = "0.1.0"
+edition = "2024"
+description = "Code-quality metrics (erosion, verbosity, clones) for production Rust code"
+publish = false
+
+[dependencies]
+ast-grep-config = "0.51"
+ast-grep-core = "0.51"
+ast-grep-language = { version = "0.51", default-features = false, features = ["tree-sitter-rust"] }
+globset = "0.4"
+proc-macro2 = { version = "1", features = ["span-locations"] }
+quote = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+syn = { version = "3", features = ["full", "visit", "visit-mut", "extra-traits"] }
+toml = "1"
+walkdir = "2"
+
+[dev-dependencies]
+tempfile = "3"

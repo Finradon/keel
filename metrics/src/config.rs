@@ -1,4 +1,4 @@
-//! The optional per-project config, `<dir>/slop-metrics.toml`.
+//! The optional per-project config, `<dir>/keel-metrics.toml`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -8,7 +8,7 @@ use serde::Deserialize;
 
 use crate::error::Error;
 
-pub const FILE_NAME: &str = "slop-metrics.toml";
+pub const FILE_NAME: &str = "keel-metrics.toml";
 
 pub struct Config {
     /// When set, only files matching it are measured.
@@ -92,7 +92,7 @@ mod tests {
 
     fn project(toml: &str) -> TempDir {
         let dir = TempDir::new().unwrap();
-        fs::write(dir.path().join("slop-metrics.toml"), toml).unwrap();
+        fs::write(dir.path().join("keel-metrics.toml"), toml).unwrap();
         dir
     }
 
@@ -119,8 +119,8 @@ mod tests {
 
     #[test]
     fn local_rules_resolved_against_root() {
-        let dir = project("[rules]\nlocal = \".slop-rules\"\n");
+        let dir = project("[rules]\nlocal = \".keel-rules\"\n");
         let cfg = load(dir.path()).unwrap();
-        assert_eq!(cfg.local_rules, Some(dir.path().join(".slop-rules")));
+        assert_eq!(cfg.local_rules, Some(dir.path().join(".keel-rules")));
     }
 }

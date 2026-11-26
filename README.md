@@ -1,4 +1,4 @@
-# Slop-Free-Feature
+# Keel
 
 An experiment in keeping a long-running, agent-built project maintainable. It's motivated by
 [SlopCodeBench](https://arxiv.org/abs/2603.24755). That paper found that agent code
@@ -13,8 +13,8 @@ not the rate of decay.
 2. **A minimal `CLAUDE.md`.** It holds the code rules, in the style of SlopCodeBench's
    `anti_slop` prompt, plus the project contract below.
 3. **Metric tools.** These measure verbosity, erosion and the rest, over production code.
-   `slop-metrics` (in `metrics/`) does this for Rust.
-4. **The `slop-free-feature` skill** builds one feature per fresh session:
+   `keel-metrics` (in `metrics/`) does this for Rust.
+4. **The `keel-feature` skill** builds one feature per fresh session:
    1. Brainstorm the feature.
    2. Write one plan.
    3. Write the user-defined acceptance gate first.
@@ -26,18 +26,22 @@ not the rate of decay.
 ## Layout
 
 ```
-skills/slop-free-feature/
+skills/keel-feature/
   SKILL.md              the workflow and its rules
   brainstorm.md         step 1: understand the feature, define the gate
   plan.md               step 2: the plan template and its self-review
   candidate-prompt.md   step 4: worktrees and the implementer prompt
   evaluate.md           step 5: gates, metrics, recommendation, log record
-metrics/                slop-metrics, the metrics command for Rust (see Metrics)
+metrics/                keel-metrics, the metrics command for Rust (see Metrics)
 ```
 
 ## Use it in a project
 
-1. Link or copy the skill into the project:
+1. Link the skill into the project, from the project's root:
+   ```
+   mkdir -p .claude/skills
+   ln -s <path to this repo>/skills/keel-feature .claude/skills/keel-feature
+   ```
 2. Add the project contract to the project's `CLAUDE.md` or `AGENTS.md`:
    ```markdown
    ## Project contract
@@ -47,32 +51,32 @@ metrics/                slop-metrics, the metrics command for Rust (see Metrics)
    - Check: `cargo check --all-targets`
    - Lint: `cargo clippy --all-targets -- -D warnings`
    - Test: `cargo test` (runs everything, including every feature's end-to-end test)
-   - Metrics: `slop-metrics .` (JSON, see Metrics below)
-   - Features go through `/slop-free-feature`.
+   - Metrics: `keel-metrics .` (JSON, see Metrics below)
+   - Features go through `/keel-feature`.
    ```
-4. Git-ignore the skill's working folders (`.gitignore`):
+3. Git-ignore the skill's working folders (`.gitignore`):
    ```
    .worktrees/
-   .slop/
+   .keel/
    ```
-   `.slop/log.jsonl` (the experiment data) stays local to each checkout and is never committed.
+   `.keel/log.jsonl` (the experiment data) stays local to each checkout and is never committed.
 
 ## Metrics
 
-`metrics/` holds `slop-metrics`, the metrics command for Rust projects. Install it once:
+`metrics/` holds `keel-metrics`, the metrics command for Rust projects. Install it once:
 
 ```
 cargo install --path metrics
 ```
 
-`slop-metrics <dir>` prints one JSON line, measured over the production code under `<dir>`
+`keel-metrics <dir>` prints one JSON line, measured over the production code under `<dir>`
 (tests excluded). It parses source only, never compiles, and runs in seconds:
 
 ```json
-{"version":"0.1.0","loc":37,"max_cc":11,"high_cc_fns":1,"erosion":0.649,"verbosity":0.027,"clone_ratio":0.0,"lint_ratio":0.027,"callables":5}
+{"version":"0.2.0","loc":37,"max_cc":11,"high_cc_fns":1,"erosion":0.649,"verbosity":0.027,"clone_ratio":0.0,"lint_ratio":0.027,"callables":5,"test_loc":7}
 ```
 
-`slop-metrics <dir> --detail` prints a report for reading diffs instead: the heaviest
+`keel-metrics <dir> --detail` prints a report for reading diffs instead: the heaviest
 functions, the clone regions, the rule hits and the macro definitions.
 
 `version` changes whenever a definition, a constant or a core rule changes. The log records
@@ -91,10 +95,14 @@ extra table rows. The definitions follow SlopCodeBench, adapted to Rust:
 - **`lint_ratio`:** lines flagged by the core ast-grep rules in `metrics/rules/`, divided by
   loc. The rules flag only what default clippy lets through, plus `#[allow]` and `#[expect]`.
 - **Verbosity:** (rule lines ∪ clone lines) / loc.
+- **`test_loc`:** the one key over test code: lines holding tokens in test items inside
+  production files, in test-module files, and in `.rs` files under any `tests/` directory.
+  `paths.exclude` applies, `paths.include` doesn't, and test files that don't parse are
+  skipped as fixtures. Its change from the base is the test code a candidate added.
 
 The full definitions are in `docs/superpowers/specs/2026-11-26-rust-metrics-design.md`.
 
-A project can add `slop-metrics.toml` at its root:
+A project can add `keel-metrics.toml` at its root:
 
 ```toml
 [paths]
@@ -102,7 +110,7 @@ include = ["crates/*/src"]      # default: everything
 exclude = ["crates/xtask/**"]   # added to the default excludes
 
 [rules]
-local = ".slop-rules"           # extra ast-grep rules (language: rust)
+local = ".keel-rules"           # extra ast-grep rules (language: rust)
 ```
 
 Local rules are reported as `verbosity_local` and never change `verbosity`, so the core
@@ -110,8 +118,9 @@ numbers stay comparable across projects.
 
 ## The experiment data
 
-Each finished or abandoned feature appends one record to `.slop/log.jsonl`. The schema is
-in `evaluate.md`. A record holds:
+Each finished or abandoned feature appends one record to `.keel/log.jsonl`. The schema is
+in `evaluate.md`. The record's `skill_version` is `metadata.version` from `SKILL.md`, so
+bump it whenever you change a skill file. A record holds:
 
 - when the feature was built, by whom, and in which project;
 - the feature itself, and whether the spec planned it, it was added later, or it changes
@@ -121,7 +130,7 @@ in `evaluate.md`. A record holds:
 - the recommendation, the pick and the outcome.
 
 To merge logs from several people or checkouts:
-`cat */.slop/log.jsonl | jq -s 'unique_by([.ts, .author, .feature.slug]) | sort_by(.ts)'`
+`cat */.keel/log.jsonl | jq -s 'unique_by([.ts, .author, .feature.slug]) | sort_by(.ts)'`
 
 What the data can answer:
 

@@ -22,6 +22,8 @@ pub struct ProdFile {
     pub ast: syn::File,
     /// 1-based lines holding at least one production token (doc comments excluded).
     pub lines: BTreeSet<usize>,
+    /// The same, counting test code too.
+    pub all_lines: BTreeSet<usize>,
     /// Files and directories, relative to the root, declared here as test modules.
     pub test_paths: Vec<PathBuf>,
 }
@@ -69,6 +71,7 @@ pub fn parse_str(rel: &Path, src: &str) -> Result<ProdFile, Error> {
             message: e.to_string(),
         }
     })?;
+    let all_lines = token_lines(&ast);
     let mut stripper = TestStripper {
         module_dir: module_dir(rel),
         file_dir: rel.parent().unwrap_or(Path::new("")).to_path_buf(),
@@ -82,17 +85,22 @@ pub fn parse_str(rel: &Path, src: &str) -> Result<ProdFile, Error> {
     } else {
         stripper.visit_file_mut(&mut ast);
     }
-    let lines = tokens(ast.to_token_stream())
-        .iter()
-        .flat_map(RawTok::lines)
-        .collect();
+    let lines = token_lines(&ast);
     Ok(ProdFile {
         path: rel.to_path_buf(),
         source: src.to_string(),
         ast,
         lines,
+        all_lines,
         test_paths: stripper.test_paths,
     })
+}
+
+fn token_lines(ast: &syn::File) -> BTreeSet<usize> {
+    tokens(ast.to_token_stream())
+        .iter()
+        .flat_map(RawTok::lines)
+        .collect()
 }
 
 /// Flattens a token stream in source order. A group yields its open

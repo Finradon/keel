@@ -28,6 +28,8 @@ pub struct Metrics {
     pub clone_ratio: f64,
     pub lint_ratio: f64,
     pub callables: usize,
+    /// Token lines of test code. Every other count is over production code only.
+    pub test_loc: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub verbosity_local: Option<f64>,
 }
@@ -53,7 +55,12 @@ pub fn analyze(root: &Path) -> Result<Analysis, Error> {
         .iter()
         .map(|rel| parse_file(root, rel))
         .collect::<Result<Vec<_>, _>>()?;
-    let prod = drop_test_modules(parsed);
+    let (prod, test_modules) = split_test_modules(parsed);
+    // Test files that don't parse are fixtures, not tests: they are skipped.
+    let test_files: Vec<ProdFile> = files::discover_tests(root, &cfg)?
+        .iter()
+        .filter_map(|rel| parse_file(root, rel).ok())
+        .collect();
 
     let loc: usize = prod.iter().map(|f| f.lines.len()).sum();
     let all_callables: Vec<Callable> = prod.iter().flat_map(callables).collect();
@@ -84,6 +91,7 @@ pub fn analyze(root: &Path) -> Result<Analysis, Error> {
         clone_ratio: ratio(clone_lines.len(), loc),
         lint_ratio: ratio(rule_lines.len(), loc),
         callables: all_callables.len(),
+        test_loc: test_loc(&prod, test_modules.iter().chain(&test_files)),
         verbosity_local: local_hits.as_ref().map(|h| ratio(hit_lines(h).len(), loc)),
     };
     let macros = prod
@@ -104,14 +112,23 @@ pub fn analyze(root: &Path) -> Result<Analysis, Error> {
     })
 }
 
-/// Files declared as test modules elsewhere (`#[cfg(test)] mod tests;`) are
-/// test code, and so is everything under their directories.
-fn drop_test_modules(files: Vec<ProdFile>) -> Vec<ProdFile> {
+/// Splits off files declared as test modules elsewhere
+/// (`#[cfg(test)] mod tests;`) and everything under their directories:
+/// returns (production files, test module files).
+fn split_test_modules(files: Vec<ProdFile>) -> (Vec<ProdFile>, Vec<ProdFile>) {
     let test_paths: BTreeSet<PathBuf> = files.iter().flat_map(|f| f.test_paths.clone()).collect();
     files
         .into_iter()
-        .filter(|f| !test_paths.iter().any(|t| f.path.starts_with(t)))
-        .collect()
+        .partition(|f| !test_paths.iter().any(|t| f.path.starts_with(t)))
+}
+
+/// Test lines inside production files, plus every line of the test-only files.
+fn test_loc<'a>(prod: &[ProdFile], test_only: impl Iterator<Item = &'a ProdFile>) -> usize {
+    let inline: usize = prod
+        .iter()
+        .map(|f| f.all_lines.difference(&f.lines).count())
+        .sum();
+    inline + test_only.map(|f| f.all_lines.len()).sum::<usize>()
 }
 
 fn hit_lines(hits: &[Hit]) -> BTreeSet<(PathBuf, usize)> {

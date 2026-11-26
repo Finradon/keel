@@ -1,6 +1,6 @@
 [package]
-name = "slop-metrics"
-version = "0.1.0"
+name = "keel-metrics"
+version = "0.2.0"
 edition = "2024"
 description = "Code-quality metrics (erosion, verbosity, clones) for production Rust code"
 publish = false

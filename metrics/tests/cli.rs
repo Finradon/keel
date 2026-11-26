@@ -7,7 +7,7 @@ use tempfile::TempDir;
 const GOLDEN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/golden");
 
 fn run(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_slop-metrics"))
+    Command::new(env!("CARGO_BIN_EXE_keel-metrics"))
         .args(args)
         .output()
         .unwrap()
@@ -41,7 +41,27 @@ fn golden() {
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
     assert_eq!(
         stdout(&out),
-        "{\"version\":\"0.1.0\",\"loc\":37,\"max_cc\":11,\"high_cc_fns\":1,\"erosion\":0.649,\"verbosity\":0.027,\"clone_ratio\":0.0,\"lint_ratio\":0.027,\"callables\":5}\n"
+        "{\"version\":\"0.2.0\",\"loc\":37,\"max_cc\":11,\"high_cc_fns\":1,\"erosion\":0.649,\"verbosity\":0.027,\"clone_ratio\":0.0,\"lint_ratio\":0.027,\"callables\":5,\"test_loc\":7}\n"
+    );
+}
+
+#[test]
+fn test_loc_counts_test_code_only() {
+    let dir = project(&[
+        (
+            "src/lib.rs",
+            b"pub fn a() {}\n#[cfg(test)]\nmod t {\n    #[test]\n    fn b() {}\n}\n",
+        ),
+        ("tests/e2e.rs", b"#[test]\nfn e() {}\n"),
+        ("tests/fixtures/bad.rs", b"fn a( {"),
+        ("examples/x.rs", b"fn main() {}\n"),
+    ]);
+    let out = run(&[path_str(dir.path())]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let v: serde_json::Value = serde_json::from_str(&stdout(&out)).unwrap();
+    assert_eq!(
+        (v["loc"].as_u64(), v["test_loc"].as_u64()),
+        (Some(1), Some(7))
     );
 }
 
@@ -64,7 +84,7 @@ fn empty_dir_all_zero() {
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(
         stdout(&out),
-        "{\"version\":\"0.1.0\",\"loc\":0,\"max_cc\":0,\"high_cc_fns\":0,\"erosion\":0.0,\"verbosity\":0.0,\"clone_ratio\":0.0,\"lint_ratio\":0.0,\"callables\":0}\n"
+        "{\"version\":\"0.2.0\",\"loc\":0,\"max_cc\":0,\"high_cc_fns\":0,\"erosion\":0.0,\"verbosity\":0.0,\"clone_ratio\":0.0,\"lint_ratio\":0.0,\"callables\":0,\"test_loc\":0}\n"
     );
 }
 
@@ -106,7 +126,7 @@ fn non_utf8_exit_2() {
 fn bad_config_exit_1() {
     let dir = project(&[
         ("src/lib.rs", b"fn a() {}"),
-        ("slop-metrics.toml", b"[paths]\nnope = 1\n"),
+        ("keel-metrics.toml", b"[paths]\nnope = 1\n"),
     ]);
     let out = run(&[path_str(dir.path())]);
     assert_eq!(out.status.code(), Some(1));
@@ -120,8 +140,8 @@ fn local_rules_add_key() {
     let plain = project(&[("src/lib.rs", src)]);
     let with_rules = project(&[
         ("src/lib.rs", src),
-        (".slop-rules/todo.yml", rule),
-        ("slop-metrics.toml", b"[rules]\nlocal = \".slop-rules\"\n"),
+        (".keel-rules/todo.yml", rule),
+        ("keel-metrics.toml", b"[rules]\nlocal = \".keel-rules\"\n"),
     ]);
     let parse = |dir: &TempDir| -> serde_json::Value {
         serde_json::from_str(&stdout(&run(&[path_str(dir.path())]))).unwrap()
@@ -149,7 +169,7 @@ fn detail_sections() {
 
 #[test]
 fn version_flag() {
-    assert_eq!(stdout(&run(&["--version"])), "slop-metrics 0.1.0\n");
+    assert_eq!(stdout(&run(&["--version"])), "keel-metrics 0.2.0\n");
 }
 
 #[test]

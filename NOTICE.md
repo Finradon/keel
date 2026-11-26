@@ -1,6 +1,6 @@
 # Third-party notice
 
-Parts of `skills/slop-free-feature/` are adapted from the
+Parts of `skills/keel-feature/` are adapted from the
 [superpowers](https://github.com/obra/superpowers) skills, version 7.0.2:
 
 - `brainstorming`

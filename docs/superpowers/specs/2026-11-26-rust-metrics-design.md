@@ -1,11 +1,11 @@
-# slop-metrics: a code-quality metrics tool for Rust projects
+# keel-metrics: a code-quality metrics tool for Rust projects
 
 Status: approved · 2026-11-26
 
 ## Why
 
-The `slop-free-feature` skill builds every feature 3 times and has to rank the candidates
-that pass its gates. Step 5 (`evaluate.md`) ranks them on metrics, and `.slop/log.jsonl`
+The `keel-feature` skill builds every feature 3 times and has to rank the candidates
+that pass its gates. Step 5 (`evaluate.md`) ranks them on metrics, and `.keel/log.jsonl`
 records the same numbers, so we can later ask whether best-of-N keeps a codebase healthy.
 The README defines the contract, but no tool exists yet.
 
@@ -15,7 +15,7 @@ can be compared, and it must not penalise either project's normal idioms.
 
 ## Goals
 
-- One command, `slop-metrics <dir>`, that prints the README's JSON contract for the
+- One command, `keel-metrics <dir>`, that prints the README's JSON contract for the
   production Rust code under `<dir>`.
 - The definitions follow SlopCodeBench (erosion, verbosity, clone lines), adapted to Rust,
   and are pinned by `version`.
@@ -64,16 +64,16 @@ over a tool per project.
 
 ## Where it lives
 
-The tool is a crate in this repo at `metrics/`, built as the binary `slop-metrics` and
+The tool is a crate in this repo at `metrics/`, built as the binary `keel-metrics` and
 installed with `cargo install --path metrics`. A project's contract line reads
-`Metrics: slop-metrics .`
+`Metrics: keel-metrics .`
 
 ## CLI
 
 ```
-slop-metrics <dir>            # one JSON object on stdout (the contract)
-slop-metrics <dir> --detail   # human-readable report for reading diffs (see below)
-slop-metrics --version
+keel-metrics <dir>            # one JSON object on stdout (the contract)
+keel-metrics <dir> --detail   # human-readable report for reading diffs (see below)
+keel-metrics --version
 ```
 
 Exit codes: 0 for success, 1 for a usage or config error, 2 when a file failed to parse.
@@ -83,9 +83,9 @@ stdout on failure.
 ## Output
 
 ```json
-{"version": "0.1.0", "loc": 0, "max_cc": 0, "high_cc_fns": 0,
+{"version": "0.2.0", "loc": 0, "max_cc": 0, "high_cc_fns": 0,
  "erosion": 0.0, "verbosity": 0.0, "clone_ratio": 0.0,
- "lint_ratio": 0.0, "callables": 0}
+ "lint_ratio": 0.0, "callables": 0, "test_loc": 0}
 ```
 
 - The keys are emitted in this fixed order, and every key is a scalar. The skill's table
@@ -96,6 +96,11 @@ stdout on failure.
   clone part. Both are kept because the paper found that the two parts move very
   differently: clones grew 96% while rule hits barely moved.
 - `callables` is the number of callables measured. It is useful context for `erosion`.
+- `test_loc` (since 0.2.0) is the only key over test code: lines holding tokens in the
+  test items stripped from production files, in test-module files, and in `.rs` files
+  under any `tests/` directory (not hidden, `target/`, `benches/` or `examples/`).
+  `paths.exclude` applies and `paths.include` does not. Test files that don't parse are
+  skipped as fixtures. The skill logs its change from the base as the tests a candidate added.
 - `verbosity_local` appears only when the project config defines local rules (see Config).
 - `version` is the metrics-definition version. It is the crate version, and it is
   bumped whenever a definition, a constant or a core rule changes.
@@ -104,7 +109,7 @@ stdout on failure.
 
 1. **Files.** The tool walks `<dir>` by fixed rules and ignores `.gitignore` and `.ignore`,
    so a candidate cannot hide code from measurement by editing them. Hidden directories
-   are skipped. That covers `.git/`, `.slop/` and `.worktrees/`, which holds the
+   are skipped. That covers `.git/`, `.keel/` and `.worktrees/`, which holds the
    candidates' copies and must never be counted from the main checkout. Only `*.rs` files
    are read.
    The default excludes are any `target/`, `tests/`, `benches/` and `examples/`
@@ -207,7 +212,7 @@ Before any of these ships, the builder checks it against the current default cli
 and drops any rule that clippy's default set already covers. The aim is a small rule set
 that is precise, not a long one.
 
-## Config (optional): `<dir>/slop-metrics.toml`
+## Config (optional): `<dir>/keel-metrics.toml`
 
 ```toml
 [paths]
@@ -215,14 +220,14 @@ include = ["crates/*/src"]      # globs relative to <dir>; default: everything
 exclude = ["crates/xtask/**"]   # added to the default excludes
 
 [rules]
-local = ".slop-rules"           # directory of ast-grep YAML rules (Rust), optional
+local = ".keel-rules"           # directory of ast-grep YAML rules (Rust), optional
 ```
 
 - Paths define what production code means for the project. Because the base and the
   candidates are always measured with the same config, deltas stay meaningful.
 - Local rules feed only `verbosity_local`.
 - An unknown key, a bad glob or a rule that fails to parse is a config error, exit 1.
-- A gpui example for `.slop-rules` is a styling chain that the theme already provides as
+- A gpui example for `.keel-rules` is a styling chain that the theme already provides as
   a helper.
 
 ## `--detail` report
@@ -238,16 +243,16 @@ It is not part of the contract, and its format can change without a version bump
 ## Changes to the skill (same change set)
 
 - README: replace "Metrics contract (step 3, to build)" with how to install and use the
-  tool, and set the contract line to `Metrics: slop-metrics .`
+  tool, and set the contract line to `Metrics: keel-metrics .`
 - `evaluate.md`, stage 1: extend the "untouched" check, next to the gate paths, so that a
   candidate that edits any of these is disqualified (`fail:gate-edited`):
-  - `slop-metrics.toml` and the local rule directory;
+  - `keel-metrics.toml` and the local rule directory;
   - `clippy.toml`, `.clippy.toml`, `rustfmt.toml` and `.cargo/config.toml`;
   - the `[lints]` and `[workspace.lints]` tables of every `Cargo.toml`. These are compared
     as tables, not as files, because candidates may need to add dependencies.
 
   This closes the ways of silencing the gate that `allow-lint` can't see.
-- `evaluate.md`, stage 3: suggest `slop-metrics <worktree> --detail` when reading diffs.
+- `evaluate.md`, stage 3: suggest `keel-metrics <worktree> --detail` when reading diffs.
 - `evaluate.md`, log record, which becomes schema 3:
   - `abs` holds every numeric key of the metrics JSON. That is everything except
     `version`, which is already logged as `metrics_version`.
@@ -277,7 +282,7 @@ It is not part of the contract, and its format can change without a version bump
   local Rust codebases closest to the coming projects.
   - `~/repos/IFC-Language-Server` (tower-lsp, about 21k lines) and `~/repos/ifcui` (gpui-kit).
   - Read the `--detail` output: do the top-mass callables and the clone groups match what
-    a human would call slop?
+    a human would call low-quality code?
   - Time the run.
   - Run it twice and diff the outputs to check determinism.
   - If the clone threshold K or a rule misfires, adjust it before 0.1.0 is final.

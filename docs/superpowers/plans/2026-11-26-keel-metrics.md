@@ -1,8 +1,8 @@
-# slop-metrics Implementation Plan
+# keel-metrics Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build `slop-metrics`, a Rust CLI that prints the skill's JSON metrics contract for the production Rust code under a directory, and wire it into the `slop-free-feature` skill.
+**Goal:** Build `keel-metrics`, a Rust CLI that prints the skill's JSON metrics contract for the production Rust code under a directory, and wire it into the `keel-feature` skill.
 
 **Architecture:** Each file is parsed once with `syn`. Test items and doc attributes are stripped from the AST, and the remaining token stream defines the production lines, the callables (for CC and SLOC) and the clone tokens. Core and local verbosity rules are ast-grep YAML rules, run through the `ast-grep-config` library on the raw source, and their hits are kept only where they land on production lines. Everything is aggregated into one fixed-order JSON object.
 
@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Crate at `metrics/`, package and binary `slop-metrics`, crate version `0.1.0`. The JSON `version` is `env!("CARGO_PKG_VERSION")`.
+- Crate at `metrics/`, package and binary `keel-metrics`, crate version `0.1.0`. The JSON `version` is `env!("CARGO_PKG_VERSION")`.
 - Output: one compact JSON line on stdout, keys in this order: `version, loc, max_cc, high_cc_fns, erosion, verbosity, clone_ratio, lint_ratio, callables`, then `verbosity_local` only when the config defines local rules. Ratios are rounded to 4 decimals with `(x * 10_000.0).round() / 10_000.0`. A ratio whose denominator is 0 is `0.0`.
 - Exit codes: 0 success; 1 usage, config or I/O error; 2 a file failed to parse, including a file that isn't UTF-8. On failure nothing goes to stdout, and the error goes to stderr, naming the file, line and column for parse errors.
 - There is no compile step, and no clippy or cargo invocation at runtime.
@@ -37,7 +37,7 @@ metrics/
   src/main.rs        CLI: args, exit codes, printing
   src/lib.rs         module list + analyze()
   src/error.rs       Error enum and exit codes
-  src/config.rs      slop-metrics.toml
+  src/config.rs      keel-metrics.toml
   src/files.rs       file discovery (walk, defaults, globs)
   src/prod.rs        parse, strip tests and docs, production lines, token flattening, test-module paths, macro defs
   src/callables.rs   callables, CC, SLOC
@@ -62,7 +62,7 @@ Unit tests live in each module's `#[cfg(test)] mod tests` and use inline sources
 - Produces:
   - `error::Error` with variants `Usage(String)`, `Config(String)`, `Io { path: PathBuf, message: String }`, `Parse { path: PathBuf, line: usize, column: usize, message: String }`. It implements `Display` (`Parse` renders as `{path}:{line}:{column}: {message}`) and `fn exit_code(&self) -> i32`, which returns 2 for `Parse` and 1 otherwise.
   - `config::Config { pub include: Option<GlobSet>, pub exclude: GlobSet, pub local_rules: Option<PathBuf> }`. `local_rules` is absolute.
-  - `config::load(root: &Path) -> Result<Config, Error>`. A missing `slop-metrics.toml` gives the default: `include: None`, empty `exclude`, `local_rules: None`.
+  - `config::load(root: &Path) -> Result<Config, Error>`. A missing `keel-metrics.toml` gives the default: `include: None`, empty `exclude`, `local_rules: None`.
   - `files::discover(root: &Path, cfg: &Config) -> Result<Vec<PathBuf>, Error>` returns paths relative to `root`, sorted.
 
 - [ ] **Step 1: Write failing tests.** In `config.rs`:
@@ -265,9 +265,9 @@ Unit tests live in each module's `#[cfg(test)] mod tests` and use inline sources
   - `pub fn analyze(root: &Path) -> Result<Analysis, Error>`. It loads the config, discovers the files, parses them all, then drops any file equal to or under a `test_paths` entry of another file, and computes the metrics as the spec defines them.
   - `pub fn render_detail(a: &Analysis) -> String`
   - CLI:
-    - `slop-metrics <dir>` prints `serde_json::to_string(&metrics)` followed by a newline;
+    - `keel-metrics <dir>` prints `serde_json::to_string(&metrics)` followed by a newline;
     - `--detail` prints the detail text instead;
-    - `--version` prints `slop-metrics 0.1.0`;
+    - `--version` prints `keel-metrics 0.1.0`;
     - anything else is usage, exit 1.
 
 **The golden fixture** (exact contents, line numbers matter):
@@ -347,7 +347,7 @@ Hand-computed expectations:
 - There are no clones (the periodic arms come to 90 tokens, below the 104 needed).
 - allow-lint flags util.rs line 1, so lint_ratio = verbosity = 1/37, which is 0.027.
 
-- [ ] **Step 1: Write failing tests in `tests/cli.rs`,** using `env!("CARGO_BIN_EXE_slop-metrics")`:
+- [ ] **Step 1: Write failing tests in `tests/cli.rs`,** using `env!("CARGO_BIN_EXE_keel-metrics")`:
   - `golden`: stdout equals exactly `{"version":"0.1.0","loc":37,"max_cc":11,"high_cc_fns":1,"erosion":0.649,"verbosity":0.027,"clone_ratio":0.0,"lint_ratio":0.027,"callables":5}\n`, with exit code 0.
   - `deterministic`: two golden runs give the same bytes.
   - `empty_dir_all_zero`: `{"version":"0.1.0","loc":0,"max_cc":0,"high_cc_fns":0,"erosion":0.0,"verbosity":0.0,"clone_ratio":0.0,"lint_ratio":0.0,"callables":0}\n` (Review Focus 1).
@@ -357,7 +357,7 @@ Hand-computed expectations:
   - `bad_config_exit_1`.
   - `local_rules_add_key`: a temp project with a local rule matching `todo!()` and one production `todo!()` outputs a `verbosity_local` key as the last key, and `verbosity` is unchanged from the same project without the config.
   - `detail_sections`: `--detail` on golden contains `grade`, `util.rs:11`, `allow-lint` and `util.rs:1`.
-  - `version_flag`: `--version` prints `slop-metrics 0.1.0`.
+  - `version_flag`: `--version` prints `keel-metrics 0.1.0`.
 - [ ] **Step 2: Run `cargo test --manifest-path metrics/Cargo.toml --test cli`.** It fails.
 - [ ] **Step 3: Implement `report.rs` and `main.rs`.**
   - Rule lines and clone lines are `(path, line)` sets, and verbosity is the size of their union divided by loc.
@@ -372,22 +372,22 @@ Hand-computed expectations:
 ### Task 7: Wire into the skill
 
 **Files:**
-- Modify: `README.md` (the "Metrics contract (step 3, to build)" section, item 3 of "Use it in a project", and Layout), `skills/slop-free-feature/evaluate.md` (stages 1–3 and the log record), `skills/slop-free-feature/SKILL.md` only if it calls the metrics command optional
+- Modify: `README.md` (the "Metrics contract (step 3, to build)" section, item 3 of "Use it in a project", and Layout), `skills/keel-feature/evaluate.md` (stages 1–3 and the log record), `skills/keel-feature/SKILL.md` only if it calls the metrics command optional
 
 - [ ] **Step 1: README.**
   - Rename the section to "Metrics".
-  - Document `cargo install --path metrics`, `slop-metrics <dir>` and `--detail`.
+  - Document `cargo install --path metrics`, `keel-metrics <dir>` and `--detail`.
   - Copy the output example and the key list from the spec's Output section.
   - Add one line per definition (loc, CC, erosion, clones, verbosity, local rules) with a pointer to the spec for the full definitions.
-  - Document the `slop-metrics.toml` example.
-  - Set the contract line to `- Metrics: `slop-metrics .``.
+  - Document the `keel-metrics.toml` example.
+  - Set the contract line to `- Metrics: `keel-metrics .``.
   - Add `metrics/` to Layout.
 - [ ] **Step 2: `evaluate.md` stage 1.** Extend check 1 as the spec's "Changes to the skill" lists:
-  - the `git diff --quiet` over the gate paths, plus `slop-metrics.toml`, the local rules directory, `clippy.toml`, `.clippy.toml`, `rustfmt.toml` and `.cargo/config.toml`;
+  - the `git diff --quiet` over the gate paths, plus `keel-metrics.toml`, the local rules directory, `clippy.toml`, `.clippy.toml`, `rustfmt.toml` and `.cargo/config.toml`;
   - plus a comparison of the `[lints]` and `[workspace.lints]` tables of every `Cargo.toml` between `feat/<slug>` and the candidate, for example `git show <rev>:<path>` piped into a `toml`-aware one-liner. Any difference gives `fail:gate-edited`.
 - [ ] **Step 3: `evaluate.md` stage 2 and 3.**
   - Add table rows for `lint_ratio` and `callables`, and for `verbosity_local` when it's present.
-  - In stage 3, add "Run `slop-metrics <worktree> --detail` to see the heaviest functions, the clone regions and the rule hits."
+  - In stage 3, add "Run `keel-metrics <worktree> --detail` to see the heaviest functions, the clone regions and the rule hits."
   - Drop the fallback sentence about having no metrics command only if it is still there. It may already be gone.
 - [ ] **Step 4: `evaluate.md` log record, schema 3.**
   - Change `"schema": 2` to `3`.
@@ -395,12 +395,12 @@ Hand-computed expectations:
   - Add field-table rows: `abs` is every numeric key of the metrics JSON except `version`; `delta` is `candidate − base` per key present in both; keys missing from either side are omitted, not null.
   - Add one sentence: schema-2 records stay valid, and readers check `schema` first.
 - [ ] **Step 5: Verify.**
-  - Run `cargo install --path metrics` and `slop-metrics metrics/tests/fixtures/golden`, and check the output matches the golden JSON.
+  - Run `cargo install --path metrics` and `keel-metrics metrics/tests/fixtures/golden`, and check the output matches the golden JSON.
   - Grep the skill files for `metrics command` and make sure every mention matches.
-- [ ] **Step 6: Commit** `docs: wire slop-metrics into the skill (schema 3 log)`.
+- [ ] **Step 6: Commit** `docs: wire keel-metrics into the skill (schema 3 log)`.
 
 ### Task 8: Calibration run (report only, nothing committed unless something changes)
 
-- [ ] **Step 1:** Run `time slop-metrics ~/repos/IFC-Language-Server` and `time slop-metrics ~/repos/ifcui`, then run each twice and `diff` the outputs. Expected: exit 0, each under 10 s, identical outputs.
-- [ ] **Step 2:** Run `--detail` on both and read it. For each of the top 5 callables, each of the 5 largest clone regions and each rule hit: is it something a reviewer would call slop or real complexity, or is it a false positive?
+- [ ] **Step 1:** Run `time keel-metrics ~/repos/IFC-Language-Server` and `time keel-metrics ~/repos/ifcui`, then run each twice and `diff` the outputs. Expected: exit 0, each under 10 s, identical outputs.
+- [ ] **Step 2:** Run `--detail` on both and read it. For each of the top 5 callables, each of the 5 largest clone regions and each rule hit: is it something a reviewer would call low-quality code or real complexity, or is it a false positive?
 - [ ] **Step 3:** Report to the user the JSON for both projects, the timings and the findings from Step 2. If K or a rule misfires, propose the change. Nothing is applied without the user's OK. An approved change gets its own commit, with the fixtures updated, and `version` stays `0.1.0` because nothing has shipped yet.

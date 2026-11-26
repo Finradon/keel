@@ -8,17 +8,43 @@ use crate::config::Config;
 use crate::error::Error;
 
 const EXCLUDED_DIRS: &[&str] = &["target", "tests", "benches", "examples"];
+const NON_TEST_DIRS: &[&str] = &["target", "benches", "examples"];
 
 /// Production `.rs` files under `root`, relative to it and sorted.
 /// `.gitignore` is deliberately not read: a candidate must not be able to
 /// hide code from measurement by editing it.
 pub fn discover(root: &Path, cfg: &Config) -> Result<Vec<PathBuf>, Error> {
+    let files = walk(root, EXCLUDED_DIRS)?;
+    Ok(files
+        .into_iter()
+        .filter(|rel| is_production(rel, cfg))
+        .collect())
+}
+
+/// `.rs` files under a `tests` directory, skipping the same hidden and
+/// `target`, `benches` and `examples` directories. `paths.exclude` applies;
+/// `paths.include` does not, because it usually names source directories.
+pub fn discover_tests(root: &Path, cfg: &Config) -> Result<Vec<PathBuf>, Error> {
+    let files = walk(root, NON_TEST_DIRS)?;
+    Ok(files
+        .into_iter()
+        .filter(|rel| {
+            is_rust(rel)
+                && rel.components().any(|c| c.as_os_str() == "tests")
+                && !cfg.exclude.is_match(rel)
+        })
+        .collect())
+}
+
+/// Every file under `root`, relative to it and sorted, skipping hidden
+/// directories and the named ones.
+fn walk(root: &Path, skipped_dirs: &[&str]) -> Result<Vec<PathBuf>, Error> {
     let mut files = Vec::new();
     let walker = WalkDir::new(root)
         .follow_links(false)
         .sort_by_file_name()
         .into_iter()
-        .filter_entry(|e| e.depth() == 0 || !is_skipped_dir_or_hidden(e));
+        .filter_entry(|e| e.depth() == 0 || !is_skipped(e, skipped_dirs));
     for entry in walker {
         let entry = entry.map_err(|e| Error::Io {
             path: e.path().unwrap_or(root).to_path_buf(),
@@ -31,24 +57,25 @@ pub fn discover(root: &Path, cfg: &Config) -> Result<Vec<PathBuf>, Error> {
             .path()
             .strip_prefix(root)
             .expect("walk stays under root");
-        if is_production(rel, cfg) {
-            files.push(rel.to_path_buf());
-        }
+        files.push(rel.to_path_buf());
     }
     files.sort();
     Ok(files)
 }
 
-fn is_skipped_dir_or_hidden(entry: &DirEntry) -> bool {
+fn is_skipped(entry: &DirEntry, skipped_dirs: &[&str]) -> bool {
     let name = entry.file_name().to_string_lossy();
-    name.starts_with('.') || (entry.file_type().is_dir() && EXCLUDED_DIRS.contains(&name.as_ref()))
+    name.starts_with('.') || (entry.file_type().is_dir() && skipped_dirs.contains(&name.as_ref()))
+}
+
+fn is_rust(rel: &Path) -> bool {
+    rel.extension().is_some_and(|ext| ext == "rs")
 }
 
 fn is_production(rel: &Path, cfg: &Config) -> bool {
-    let is_rust = rel.extension().is_some_and(|ext| ext == "rs");
     let is_build_script = rel.file_name().is_some_and(|name| name == "build.rs");
     let included = cfg.include.as_ref().is_none_or(|set| set.is_match(rel));
-    is_rust && !is_build_script && included && !cfg.exclude.is_match(rel)
+    is_rust(rel) && !is_build_script && included && !cfg.exclude.is_match(rel)
 }
 
 #[cfg(test)]
@@ -81,7 +108,7 @@ mod tests {
             fs::write(path, "fn x() {}\n").unwrap();
         }
         if let Some(toml) = toml {
-            fs::write(dir.path().join("slop-metrics.toml"), toml).unwrap();
+            fs::write(dir.path().join("keel-metrics.toml"), toml).unwrap();
         }
         dir
     }
@@ -113,6 +140,21 @@ mod tests {
     fn exclude_widens() {
         let dir = tree(Some("[paths]\nexclude = [\"crates/xtask/**\"]\n"));
         assert_eq!(found(dir.path()), paths(&["src/a/b.rs", "src/lib.rs"]));
+    }
+
+    #[test]
+    fn test_files() {
+        let dir = tree(Some("[paths]\nexclude = [\"crates/xtask/**\"]\n"));
+        for rel in ["src/tests/m.rs", "crates/xtask/tests/t.rs"] {
+            let path = dir.path().join(rel);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, "fn x() {}\n").unwrap();
+        }
+        let cfg = config::load(dir.path()).unwrap();
+        assert_eq!(
+            discover_tests(dir.path(), &cfg).unwrap(),
+            paths(&["src/tests/m.rs", "tests/t.rs"])
+        );
     }
 
     #[test]

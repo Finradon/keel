@@ -1,12 +1,20 @@
 ---
-name: slop-free-feature
-description: Implements one feature end to end in a workflow built to resist code-quality decay. The user defines the feature and its end-to-end gate, one design-level plan is written, the gate is written first, 3 independent implementations are built in worktrees, gates filter them, metrics rank them, and the user picks the winner. Use only when the user invokes it.
+name: keel-feature
+description: Implements one feature of a Rust project end to end in a workflow built to resist code-quality decay. The user defines the feature and its end-to-end gate, one design-level plan is written, the gate is written first, N independent implementations (3 by default) are built in worktrees, gates filter them, metrics rank them, and the user picks the winner. Use only when the user invokes it.
+argument-hint: "[n=<candidates>] <feature>"
 disable-model-invocation: true
+metadata:
+  version: "0.1.0"
 ---
 
-# Slop-free feature
+# Keel feature
 
 One feature, one fresh session, one merged branch.
+
+**Rust only.** The gates, the lint check and `keel-metrics` assume a cargo project.
+
+**N** is the number of candidates: `n=<k>` in the invocation (k ≥ 2), otherwise 3. The
+candidates are named a, b, c, … in order.
 
 Why this shape:
 
@@ -15,8 +23,9 @@ Why this shape:
   before any code.
 - **The architecture is a human decision.** The user picks the approach and approves the
   plan. Metrics can't see whether a design is extensible.
-- **Slop in how the code is written varies between runs, and metrics catch it.** So the same
-  plan is built 3 times, and gates filter the candidates before metrics rank them.
+- **Quality problems in how the code is written vary between runs, and metrics catch
+  them.** So the same plan is built N times, and gates filter the candidates before
+  metrics rank them.
 
 ## Before you start
 
@@ -24,14 +33,17 @@ Stop and tell the user if any of these is not true:
 
 1. **The session is fresh.** If this conversation already holds other work, ask the user to
    start a new session and invoke the skill again.
-2. **The project contract exists.** It's the "Project contract" section of `CLAUDE.md`
-   (format, check, lint, test and metrics commands, plus the spec and docs paths). Name
+2. **The project contract exists.** It's the "Project contract" section of `CLAUDE.md` or
+   `AGENTS.md` (format, check, lint, test and metrics commands, plus the spec and docs paths). Name
    whatever is missing.
 3. **`main` is clean and green.** The working tree is clean, and the format check, check,
    lint and test commands all pass on `main`. If `main` is red, fixing it comes first.
    That is a separate task, not this skill.
+4. **`.gitignore` on `main` lists `.worktrees/` and `.keel/`.** Step 2 already writes to
+   `.keel/`. If either is missing, ask the user, then add them and commit that on `main`
+   before you go on.
 
-Then read the spec and `CLAUDE.md`/`AGENT.md`, and read the code the feature will touch.
+Then read the spec and `CLAUDE.md` or `AGENTS.md`, and read the code the feature will touch.
 
 ## Workflow
 
@@ -42,11 +54,13 @@ Create one todo per step.
    - It drafts the spec entry if the spec doesn't cover the feature yet.
    - It ends when the user has picked an approach and defined the acceptance gate.
 2. **Plan.** Write one plan with `plan.md` and save it to
-   `.slop/scratch/<slug>/plan.md`. **Hard gate:** nothing gets built until the user approves
+   `.keel/scratch/<slug>/plan.md`. **Hard gate:** nothing gets built until the user approves
    the plan.
 3. **Gate first.**
    - Note `main`'s commit, because the log needs it.
-   - Create branch `feat/<slug>` from `main`.
+   - Create branch `feat/<slug>` from `main` and switch the main checkout to it:
+     `git switch -c feat/<slug> main`. The gate commit, the candidates' base and the
+     fast-forward in Finish all happen on this branch, in the main checkout.
    - If brainstorming produced a new or changed spec entry, write it into the spec.
    - Write the end-to-end test and any gate scripts exactly as the plan defines them.
    - Put the end-to-end test where the contract's test command runs it, for example
@@ -76,11 +90,11 @@ Create one todo per step.
      not how the code was built.
    - Commit.
 5. Ask the user whether to merge into `main` locally or open a PR.
-6. Append the log record to `.slop/log.jsonl` in the main checkout (schema in
+6. Append the log record to `.keel/log.jsonl` in the main checkout (schema in
    `evaluate.md`). It is git-ignored; don't commit it.
 7. Merge, or open the PR, as the user chose. After a local merge, run the test command on
    `main` again.
-8. Delete `.slop/scratch/<slug>/`. Keep `.slop/log.jsonl`. Tell the user the feature is done, and that the next
+8. Delete `.keel/scratch/<slug>/`. Keep `.keel/log.jsonl`. Tell the user the feature is done, and that the next
    feature starts in a fresh session.
 
 **If the feature is abandoned** at any point after step 3, still write the log record, with
@@ -94,7 +108,7 @@ Create one todo per step.
 - **The gate is fixed once committed.** Only the user can approve changes to the gate files
   after step 3. A candidate that edits them is disqualified.
 - **Scratch stays out of git.** Plans, reports and metric dumps live in
-  `.slop/`, which is git-ignored. The repo only gains the feature's code, its tests and
+  `.keel/`, which is git-ignored. The repo only gains the feature's code, its tests and
   its docs.
 - **Ask one question at a time, in plain language.** When you can make a reasonable call
   yourself, state the call and why, and let the user correct it.

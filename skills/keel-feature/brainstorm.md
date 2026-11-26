@@ -52,7 +52,7 @@ Step 3 commits the entry, and the entry becomes the `spec_ref`.
 Do this in a message of its own. Sketch 2–3 real ways to build the feature, grounded in the
 existing code and the spec's planned features. For each, say what it trades off now and
 what it costs later, when the next planned features arrive. Recommend one and say why. The
-user picks, and that pick is the architecture all 3 candidates will share.
+user picks, and that pick is the architecture all candidates will share.
 
 ## The acceptance gate (exit condition)
 

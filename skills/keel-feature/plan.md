@@ -1,11 +1,11 @@
 # Write the plan
 
-Adapted from superpowers `writing-plans`. Write **one** plan that all 3 candidates
+Adapted from superpowers `writing-plans`. Write **one** plan that all candidates
 implement. It pins down what the user decided and the interfaces other code relies on. It
 **leaves internal structure open**, because the candidates should differ in how they write
 the code, and those differences are what the metrics rank.
 
-Save it to `.slop/scratch/<slug>/plan.md`.
+Save it to `.keel/scratch/<slug>/plan.md`.
 
 ## Template
 
@@ -49,7 +49,7 @@ add a test for each.>
    the review focus.
 2. **Consistency:** the names and types match everywhere they appear.
 3. **Altitude:** the plan contains no function bodies and no step-by-step tasks. A plan
-   that spells out the code makes all 3 candidates identical. Lines that decide nothing,
+   that spells out the code makes all candidates identical. Lines that decide nothing,
    such as "handle edge cases" or "add validation", are the opposite failure.
 4. **Proportion:** the plan should be shorter than the code it describes.
 

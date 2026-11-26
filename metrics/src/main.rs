@@ -1,10 +1,10 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use slop_metrics::error::Error;
-use slop_metrics::report::{analyze, render_detail};
+use keel_metrics::error::Error;
+use keel_metrics::report::{analyze, render_detail};
 
-const USAGE: &str = "slop-metrics <dir> [--detail] | --version";
+const USAGE: &str = "keel-metrics <dir> [--detail] | --version";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -15,7 +15,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(e) => {
-            eprintln!("slop-metrics: {e}");
+            eprintln!("keel-metrics: {e}");
             ExitCode::from(e.exit_code() as u8)
         }
     }
@@ -23,7 +23,7 @@ fn main() -> ExitCode {
 
 fn run(args: &[&str]) -> Result<String, Error> {
     match args {
-        ["--version"] => Ok(format!("slop-metrics {}\n", env!("CARGO_PKG_VERSION"))),
+        ["--version"] => Ok(format!("keel-metrics {}\n", env!("CARGO_PKG_VERSION"))),
         [dir] => {
             let analysis = analyze(Path::new(dir))?;
             let json = serde_json::to_string(&analysis.metrics).expect("metrics serialize");

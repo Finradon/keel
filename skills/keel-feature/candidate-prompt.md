@@ -4,18 +4,15 @@ Adapted from superpowers `dispatching-parallel-agents` and its implementer promp
 
 ## Set up
 
-For each candidate *x* in a, b, c:
+For each of the N candidates *x* (a, b, c, …):
 
 ```bash
 git worktree add .worktrees/<slug>-x -b cand/<slug>-x feat/<slug>
 ```
 
-Make sure `.worktrees/` and `.slop/` are listed in `.gitignore` on `main`. If they
-aren't, ask the user before adding them.
-
 ## Dispatch
 
-Send all 3 dispatches **in one message** so they run in parallel.
+Send all N dispatches **in one message** so they run in parallel.
 
 - Use **the same prompt and the same explicit model** for every candidate, so the only
   difference between them is the run itself. Default to the session's model.
@@ -29,9 +26,12 @@ prompt: |
   independently. You will not see their work, and they will not see yours.
 
   Work only in: <absolute path to .worktrees/<slug>-x>  (branch cand/<slug>-x)
+  Your shell starts in another checkout of the same repo, so begin every command
+  with `cd <absolute path to .worktrees/<slug>-x> && `. The one file you write
+  outside the worktree is your report (see Report).
 
   ## Read first
-  - The plan: <absolute path to .slop/scratch/<slug>/plan.md>
+  - The plan: <absolute path to .keel/scratch/<slug>/plan.md>
   - The spec section: <path and section>
   - CLAUDE.md in the repo. Follow its code rules.
 
@@ -56,7 +56,7 @@ prompt: |
   stop and report BLOCKED. Bad work is worse than no work.
 
   ## Report
-  Write the details to <absolute path to .slop/scratch/<slug>/report-x.md>: what you built, the
+  Write the details to <absolute path to .keel/scratch/<slug>/report-x.md>: what you built, the
   test evidence (the RED and GREEN commands with their output), the files changed, and your
   concerns.
   Reply in under 10 lines with:
@@ -69,7 +69,7 @@ prompt: |
 ## When they return
 
 Record each dispatch's token count and wall-clock duration, if the harness reports them,
-in `.slop/scratch/<slug>/cost.json`. The log needs them.
+in `.keel/scratch/<slug>/cost.json`. The log needs them.
 
 Don't trust the reports. Evaluation re-runs everything, so go to `evaluate.md`.
 

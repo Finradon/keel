@@ -1,0 +1,118 @@
+# Evaluate and pick
+
+Tests filter and metrics rank. Never rank a candidate that fails a gate.
+
+## Stage 1: gates (filter)
+
+Run these in each candidate's worktree yourself, in order, and stop a candidate at its first
+failure:
+
+1. **Gate files untouched:**
+   `git diff --quiet feat/<slug> cand/<slug>-x -- <gate paths>`
+2. **Format check:** the contract's format-check command, such as `cargo fmt --check`.
+   Formatting is not fixed for the candidate.
+3. **Check and lint:** the contract's check and lint commands, with warnings treated as
+   errors.
+4. **Full regression suite:** the contract's test command. It runs every earlier feature's
+   tests, including their end-to-end tests.
+5. **This feature's acceptance gate**, plus any extra verification steps from the plan.
+   Stages 4 and 5 are reported separately because "broke something old" and "new feature
+   doesn't work" need different fixes.
+
+A candidate that fails any stage is out. Record which stage it failed.
+
+If no candidate passes, don't rank anything. Show the user each candidate's failure and
+offer three options:
+
+- give the closest candidate one fix round;
+- revise the plan and rebuild;
+- stop.
+
+## Stage 2: metrics (rank)
+
+Run the contract's metrics command on `feat/<slug>` (the **base**) and on each candidate
+that passed. The base differs from `main` only by the spec entry and the gate test, and
+neither counts as production code, so its values describe `main`. Save the raw JSON to
+`.slop/scratch/<slug>/metrics-<base|x>.json`. Measure production code only, not tests. Report two things for each metric: the
+**delta** against the base, and the **absolute value**. A ratio such as erosion can improve
+just because the code got bigger, and the absolute numbers expose that.
+
+If the project has no metrics command yet, say so and rank on lines added
+(`git diff --shortstat`) and your reading of the diffs alone.
+
+| | a | b | c |
+|---|---|---|---|
+| Gates | pass | pass | fail: tests |
+| Δ LOC (abs) | | | |
+| Δ max CC (abs) | | | |
+| Δ functions with CC > 10 (abs) | | | |
+| Δ erosion (abs) | | | |
+| Δ verbosity (abs) | | | |
+| Δ clone ratio (abs) | | | |
+| Test LOC added | | | |
+
+## Stage 3: read the diffs
+
+Read the diff of every candidate that passed the gates. Look for:
+
+- logic piled into one existing function, especially `main` or a dispatcher;
+- duplicated blocks, and logic that re-implements something the codebase already has;
+- error handling that differs from what the plan says;
+- code built for features the plan didn't ask for;
+- whether the module boundaries leave room for the spec's planned features.
+
+## Recommend, then let the user pick
+
+Show the table, give the diff path for each candidate, and give your recommendation in 2–3
+sentences. If the metrics and your reading of the diffs disagree, say so. **The user picks.**
+
+Also report how far apart the candidates were. If all of them landed within a few percent
+of each other, say that N could drop for features like this one.
+
+## Log record (schema 2)
+
+In Finish, append one line to `.slop/log.jsonl`. It's a single JSON object per line,
+shown expanded here:
+
+```json
+{"schema": 2,
+ "ts": "2026-11-26T09:14:03+01:00",
+ "author": "<git config user.name>",
+ "project": "<repo directory name>",
+ "skill_version": "<git describe --always --dirty of the skill's repo>",
+ "metrics_version": "<\"version\" from the metrics JSON, or null>",
+ "model": "<model the candidates ran on>",
+ "feature": {"slug": "search-filters", "summary": "<one line: what the user can now do>",
+             "spec_ref": "SPEC.md#search-filters", "origin": "planned"},
+ "base": {"commit": "<main sha at branch time>",
+          "abs": {"loc": 0, "max_cc": 0, "high_cc_fns": 0, "erosion": 0, "verbosity": 0, "clone_ratio": 0}},
+ "n": 3,
+ "candidates": [
+   {"id": "a", "status": "DONE", "gates": "pass", "fix_rounds": 0,
+    "abs": {"loc": 0, "max_cc": 0, "high_cc_fns": 0, "erosion": 0, "verbosity": 0, "clone_ratio": 0},
+    "delta": {"loc": 0, "max_cc": 0, "high_cc_fns": 0, "erosion": 0, "verbosity": 0, "clone_ratio": 0},
+    "test_loc_added": 0, "tokens": 0, "duration_s": 0, "commit": "<sha>"},
+   {"id": "c", "status": "DONE", "gates": "fail:regression", "fix_rounds": 0,
+    "tokens": 0, "duration_s": 0, "commit": "<sha>"}],
+ "recommended": "a", "picked": "a", "reason": "<one line>",
+ "outcome": "merge"}
+```
+
+| Field | Where it comes from |
+|---|---|
+| `ts` | `date -Iseconds` when the record is written, with the time-zone offset |
+| `author`, `project` | `git config user.name`; the repo's top-level directory name |
+| `skill_version` | `git -C "$(readlink -f <this skill's directory>)" describe --always --dirty` |
+| `metrics_version` | the `version` key of the metrics output. Records with different versions are not comparable. |
+| `feature.origin` | `planned`, `added` or `change`, from `brainstorm.md` |
+| `base.abs` | the metrics run on `feat/<slug>` |
+| `abs`, `delta` | the candidate's metrics, and `abs − base.abs` per key. Only for candidates that passed stage 1 |
+| `gates` | `pass`, or `fail:` followed by `gate-edited`, `format`, `check`, `lint`, `regression` or `acceptance` |
+| `test_loc_added` | lines added under test paths (`git diff --numstat`) |
+| `tokens`, `duration_s` | `.slop/scratch/<slug>/cost.json`, or `null` if the harness didn't report them |
+| `picked` | the user's choice, or `null` if the feature was abandoned |
+| `outcome` | `merge`, `pr` or `abandoned` |
+
+Use `null` for anything unknown. Never invent a value. Records are only ever appended,
+never edited. The file is git-ignored, and collaborators merge their logs outside the
+repo. A record is identified by `ts`, `author` and `feature.slug` together.

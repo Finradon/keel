@@ -1,0 +1,16 @@
+id: manual-collect
+language: rust
+message: a loop rebuilds what collect() does
+rule:
+  kind: expression_statement
+  all:
+    - has:
+        any:
+          - pattern: 'for $P in $I { $V.push($E); }'
+          - pattern: 'for $P in $I { $V.push_str($E); }'
+          - pattern: 'for $P in $I { $V.insert($K, $W); }'
+    - follows:
+        any:
+          - pattern: 'let mut $V = Vec::new();'
+          - pattern: 'let mut $V = String::new();'
+          - pattern: 'let mut $V = HashMap::new();'

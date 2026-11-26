@@ -1,0 +1,8 @@
+id: needless-collect
+language: rust
+message: collects into a Vec only to iterate or count it
+rule:
+  any:
+    - pattern: '$X.collect::<Vec<$T>>().len()'
+    - pattern: '$X.collect::<Vec<$T>>().iter()'
+    - pattern: '$X.collect::<Vec<$T>>().into_iter()'

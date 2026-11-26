@@ -1,0 +1,7 @@
+id: clone-then-borrow
+language: rust
+message: clones a value only to borrow the copy
+rule:
+  pattern: '&$X.clone()'
+  inside:
+    kind: arguments

@@ -1,0 +1,8 @@
+id: string-new
+language: rust
+message: String::new() says this directly
+rule:
+  any:
+    - pattern: 'String::from("")'
+    - pattern: '"".to_string()'
+    - pattern: '"".to_owned()'

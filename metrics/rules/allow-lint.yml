@@ -1,0 +1,6 @@
+id: allow-lint
+language: rust
+message: a lint is silenced instead of fixed
+rule:
+  kind: attribute
+  regex: '^(allow|expect)\s*\('

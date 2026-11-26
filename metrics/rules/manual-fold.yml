@@ -1,0 +1,12 @@
+id: manual-fold
+language: rust
+message: a loop rebuilds sum() or fold()
+rule:
+  kind: expression_statement
+  all:
+    - has:
+        pattern: 'for $P in $I { $S += $E; }'
+    - follows:
+        any:
+          - pattern: 'let mut $S = 0;'
+          - pattern: 'let mut $S = 0.0;'

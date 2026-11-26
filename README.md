@@ -37,15 +37,8 @@ metrics/                slop-metrics, the metrics command for Rust (see Metrics)
 
 ## Use it in a project
 
-1. Link the skill into the project:
-   `ln -s ~/SlopCodeSkill/skills/slop-free-feature <project>/.claude/skills/`
-   It is invoked only by hand, with `/slop-free-feature`.
-2. Turn off superpowers for the project, so its session-start hook doesn't start its own
-   workflow. In `<project>/.claude/settings.json`:
-   ```json
-   { "enabledPlugins": { "superpowers@anthropic-plugin-directory": false } }
-   ```
-3. Add the project contract to the project's `CLAUDE.md`:
+1. Link or copy the skill into the project:
+2. Add the project contract to the project's `CLAUDE.md` or `AGENTS.md`:
    ```markdown
    ## Project contract
    - Spec: `SPEC.md`
@@ -63,15 +56,13 @@ metrics/                slop-metrics, the metrics command for Rust (see Metrics)
    .slop/
    ```
    `.slop/log.jsonl` (the experiment data) stays local to each checkout and is never committed.
-   Collaborators collect their logs and merge them outside the repo.
-   Back the file up: `git clean -X` or a fresh clone loses it.
 
 ## Metrics
 
 `metrics/` holds `slop-metrics`, the metrics command for Rust projects. Install it once:
 
 ```
-cargo install --path ~/SlopCodeSkill/metrics
+cargo install --path metrics
 ```
 
 `slop-metrics <dir>` prints one JSON line, measured over the production code under `<dir>`

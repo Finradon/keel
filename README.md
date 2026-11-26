@@ -13,7 +13,7 @@ not the rate of decay.
 2. **A minimal `CLAUDE.md`.** It holds the code rules, in the style of SlopCodeBench's
    `anti_slop` prompt, plus the project contract below.
 3. **Metric tools.** These measure verbosity, erosion and the rest, over production code.
-   (Still to build.)
+   `slop-metrics` (in `metrics/`) does this for Rust.
 4. **The `slop-free-feature` skill** builds one feature per fresh session:
    1. Brainstorm the feature.
    2. Write one plan.
@@ -32,6 +32,7 @@ skills/slop-free-feature/
   plan.md               step 2: the plan template and its self-review
   candidate-prompt.md   step 4: worktrees and the implementer prompt
   evaluate.md           step 5: gates, metrics, recommendation, log record
+metrics/                slop-metrics, the metrics command for Rust (see Metrics)
 ```
 
 ## Use it in a project
@@ -53,7 +54,7 @@ skills/slop-free-feature/
    - Check: `cargo check --all-targets`
    - Lint: `cargo clippy --all-targets -- -D warnings`
    - Test: `cargo test` (runs everything, including every feature's end-to-end test)
-   - Metrics: `<metrics command> <dir>` (JSON, see below; optional until it exists)
+   - Metrics: `slop-metrics .` (JSON, see Metrics below)
    - Features go through `/slop-free-feature`.
    ```
 4. Git-ignore the skill's working folders (`.gitignore`):
@@ -65,23 +66,56 @@ skills/slop-free-feature/
    Collaborators collect their logs and merge them outside the repo.
    Back the file up: `git clean -X` or a fresh clone loses it.
 
-## Metrics contract (step 3, to build)
+## Metrics
 
-The metrics command takes a directory and prints one JSON object, measured over production
-code only (tests excluded):
+`metrics/` holds `slop-metrics`, the metrics command for Rust projects. Install it once:
 
-```json
-{"version": "0.1.0", "loc": 0, "max_cc": 0, "high_cc_fns": 0, "erosion": 0.0, "verbosity": 0.0, "clone_ratio": 0.0}
+```
+cargo install --path ~/SlopCodeSkill/metrics
 ```
 
-Increase `version` whenever a definition changes. The log records it, so data measured
-under different definitions never gets mixed.
+`slop-metrics <dir>` prints one JSON line, measured over the production code under `<dir>`
+(tests excluded). It parses source only, never compiles, and runs in seconds:
 
-Extra keys are shown as extra table rows. The definitions follow SlopCodeBench:
+```json
+{"version":"0.1.0","loc":37,"max_cc":11,"high_cc_fns":1,"erosion":0.649,"verbosity":0.027,"clone_ratio":0.0,"lint_ratio":0.027,"callables":5}
+```
 
-- **Erosion** is the share of Σ CC·√SLOC that sits in functions with CC > 10.
-- **Verbosity** is the number of lines flagged by lint rules or by clone detection, divided
-  by LOC.
+`slop-metrics <dir> --detail` prints a report for reading diffs instead: the heaviest
+functions, the clone regions, the rule hits and the macro definitions.
+
+`version` changes whenever a definition, a constant or a core rule changes. The log records
+it, so data measured under different definitions never gets mixed. Extra keys are shown as
+extra table rows. The definitions follow SlopCodeBench, adapted to Rust:
+
+- **Production code:** every `.rs` file except those under hidden directories, `target/`,
+  `tests/`, `benches/` and `examples/`, and `build.rs`. `#[cfg(test)]` items, `#[test]`
+  functions and test modules in their own files are excluded too. `.gitignore` is not read.
+- **`loc`:** lines holding production tokens. Comments and doc comments don't count.
+- **CC:** 1, plus 1 for each `if`, `while`, `for`, `let … else`, match arm after the first,
+  arm guard, `&&` and `||`. Every function, method and closure is its own callable.
+- **Erosion:** the share of Σ CC·√SLOC that sits in callables with CC > 10.
+- **Clones:** windows of 50 tokens that occur at least twice without overlapping, with
+  literals normalised. `use` items are ignored. `clone_ratio` = clone lines / loc.
+- **`lint_ratio`:** lines flagged by the core ast-grep rules in `metrics/rules/`, divided by
+  loc. The rules flag only what default clippy lets through, plus `#[allow]` and `#[expect]`.
+- **Verbosity:** (rule lines ∪ clone lines) / loc.
+
+The full definitions are in `docs/superpowers/specs/2026-11-26-rust-metrics-design.md`.
+
+A project can add `slop-metrics.toml` at its root:
+
+```toml
+[paths]
+include = ["crates/*/src"]      # default: everything
+exclude = ["crates/xtask/**"]   # added to the default excludes
+
+[rules]
+local = ".slop-rules"           # extra ast-grep rules (language: rust)
+```
+
+Local rules are reported as `verbosity_local` and never change `verbosity`, so the core
+numbers stay comparable across projects.
 
 ## The experiment data
 

@@ -52,10 +52,7 @@ Step 3 commits the entry, and the entry becomes the `spec_ref`.
 Do this in a message of its own. Sketch 2–3 real ways to build the feature, grounded in the
 existing code and the spec's planned features. For each, say what it trades off now and
 what it costs later, when the next planned features arrive. Recommend one and say why. The
-user picks, and that pick is the architecture all N candidates will share.
-
-If the user can't choose between two architectures, offer a throwaway spike of each. Spikes
-are never merged. What they teach comes back into this conversation.
+user picks, and that pick is the architecture all 3 candidates will share.
 
 ## The acceptance gate (exit condition)
 
@@ -67,5 +64,5 @@ The user defines it. You help make it concrete:
   CLI smoke run, or a manual check the user will do.
 - **Error cases:** at least one test for the error behaviour agreed above.
 
-Step 1 is done when the user has picked an approach and agreed to the gate written out in
+Brainstorming is done when the user has picked an approach and agreed to the gate written out in
 full. Then go to `plan.md`.

@@ -1,6 +1,6 @@
 ---
 name: slop-free-feature
-description: Implements one feature end to end in a workflow built to resist code-quality decay. The user defines the feature and its end-to-end gate, one design-level plan is written, the gate is written first, N independent implementations are built in worktrees, gates filter them, metrics rank them, and the user picks the winner. Use only when the user invokes it.
+description: Implements one feature end to end in a workflow built to resist code-quality decay. The user defines the feature and its end-to-end gate, one design-level plan is written, the gate is written first, 3 independent implementations are built in worktrees, gates filter them, metrics rank them, and the user picks the winner. Use only when the user invokes it.
 disable-model-invocation: true
 ---
 
@@ -16,7 +16,7 @@ Why this shape:
 - **The architecture is a human decision.** The user picks the approach and approves the
   plan. Metrics can't see whether a design is extensible.
 - **Slop in how the code is written varies between runs, and metrics catch it.** So the same
-  plan is built N times, and gates filter the candidates before metrics rank them.
+  plan is built 3 times, and gates filter the candidates before metrics rank them.
 
 ## Before you start
 
@@ -26,16 +26,12 @@ Stop and tell the user if any of these is not true:
    start a new session and invoke the skill again.
 2. **The project contract exists.** It's the "Project contract" section of `CLAUDE.md`
    (format, check, lint, test and metrics commands, plus the spec and docs paths). Name
-   whatever is missing. The metrics command is the only optional entry (see
-   `evaluate.md`).
+   whatever is missing.
 3. **`main` is clean and green.** The working tree is clean, and the format check, check,
    lint and test commands all pass on `main`. If `main` is red, fixing it comes first.
    That is a separate task, not this skill.
 
-Then read the spec and `CLAUDE.md`, and read the code the feature will touch.
-
-**N** (the number of candidates) defaults to 3, and the user can change it. With N = 1, skip
-the ranking and keep the gates.
+Then read the spec and `CLAUDE.md`/`AGENT.md`, and read the code the feature will touch.
 
 ## Workflow
 

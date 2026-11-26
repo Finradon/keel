@@ -4,7 +4,7 @@ Adapted from superpowers `dispatching-parallel-agents` and its implementer promp
 
 ## Set up
 
-For each candidate *x* in a, b, c, and so on, up to N:
+For each candidate *x* in a, b, c:
 
 ```bash
 git worktree add .worktrees/<slug>-x -b cand/<slug>-x feat/<slug>
@@ -15,7 +15,7 @@ aren't, ask the user before adding them.
 
 ## Dispatch
 
-Send all N dispatches **in one message** so they run in parallel.
+Send all 3 dispatches **in one message** so they run in parallel.
 
 - Use **the same prompt and the same explicit model** for every candidate, so the only
   difference between them is the run itself. Default to the session's model.

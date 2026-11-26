@@ -37,12 +37,11 @@ neither counts as production code, so its values describe `main`. Save the raw J
 **delta** against the base, and the **absolute value**. A ratio such as erosion can improve
 just because the code got bigger, and the absolute numbers expose that.
 
-If the project has no metrics command yet, say so and rank on lines added
-(`git diff --shortstat`) and your reading of the diffs alone.
+Table template (`Gates` filled with example data)
 
 | | a | b | c |
 |---|---|---|---|
-| Gates | pass | pass | fail: tests |
+| Gates | pass | pass | fail: regression |
 | Δ LOC (abs) | | | |
 | Δ max CC (abs) | | | |
 | Δ functions with CC > 10 (abs) | | | |
@@ -67,7 +66,7 @@ Show the table, give the diff path for each candidate, and give your recommendat
 sentences. If the metrics and your reading of the diffs disagree, say so. **The user picks.**
 
 Also report how far apart the candidates were. If all of them landed within a few percent
-of each other, say that N could drop for features like this one.
+of each other, say that N=3 could decrease for features like this one.
 
 ## Log record (schema 2)
 

@@ -143,6 +143,21 @@ mod tests {
     }
 
     #[test]
+    fn allow_lint_cfg_attr() {
+        let src = "#[cfg_attr(all(), allow(dead_code))]\nfn a() {}\n";
+        assert_eq!(hits("allow-lint", src), [1]);
+        let expect = "#[cfg_attr(feature = \"x\", expect(unused))]\nfn a() {}\n";
+        assert_eq!(hits("allow-lint", expect), [1]);
+        assert!(
+            hits(
+                "allow-lint",
+                "#[cfg_attr(test, derive(Debug))]\nstruct S;\n"
+            )
+            .is_empty()
+        );
+    }
+
+    #[test]
     fn allow_lint_negative() {
         assert!(hits("allow-lint", "#[derive(Debug)]\nstruct S;\n").is_empty());
         let in_test =
@@ -197,6 +212,29 @@ mod tests {
     fn empty_guard_positive() {
         let src = in_fn("    if !v.is_empty() {\n        for x in &v { g(x); }\n    }");
         assert_eq!(hits("empty-guard", &src), [2, 3, 4]);
+    }
+
+    #[test]
+    fn empty_guard_iter_forms() {
+        for source in [
+            "v",
+            "&v",
+            "&mut v",
+            "v.iter()",
+            "v.iter_mut()",
+            "v.into_iter()",
+        ] {
+            let src = in_fn(&format!(
+                "    if !v.is_empty() {{\n        for x in {source} {{ g(x); }}\n    }}"
+            ));
+            assert_eq!(hits("empty-guard", &src), [2, 3, 4], "{source}");
+        }
+    }
+
+    #[test]
+    fn empty_guard_needs_same_collection() {
+        let src = in_fn("    if !errs.is_empty() {\n        for l in lines { g(l); }\n    }");
+        assert!(hits("empty-guard", &src).is_empty());
     }
 
     #[test]

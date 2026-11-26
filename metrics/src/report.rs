@@ -137,7 +137,8 @@ fn ratio(part: usize, whole: usize) -> f64 {
 }
 
 fn round4(x: f64) -> f64 {
-    (x * 10_000.0).round() / 10_000.0
+    // `+ 0.0` turns -0.0 (an empty f64 sum) into 0.0, so the output never shows a sign.
+    (x * 10_000.0).round() / 10_000.0 + 0.0
 }
 
 /// Plain text for a human reading diffs. Not part of the contract.

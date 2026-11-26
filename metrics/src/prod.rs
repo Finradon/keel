@@ -30,10 +30,19 @@ pub struct ProdFile {
 pub struct RawTok {
     pub text: String,
     pub is_literal: bool,
-    /// 1-based line.
+    /// 1-based line where the token starts.
     pub line: usize,
+    /// 1-based line where it ends (differs only for multi-line literals).
+    pub end_line: usize,
     /// 0-based column, in characters.
     pub col: usize,
+}
+
+impl RawTok {
+    /// Every line the token spans.
+    pub fn lines(&self) -> std::ops::RangeInclusive<usize> {
+        self.line..=self.end_line
+    }
 }
 
 pub fn parse_file(root: &Path, rel: &Path) -> Result<ProdFile, Error> {
@@ -74,8 +83,8 @@ pub fn parse_str(rel: &Path, src: &str) -> Result<ProdFile, Error> {
         stripper.visit_file_mut(&mut ast);
     }
     let lines = tokens(ast.to_token_stream())
-        .into_iter()
-        .map(|t| t.line)
+        .iter()
+        .flat_map(RawTok::lines)
         .collect();
     Ok(ProdFile {
         path: rel.to_path_buf(),
@@ -128,6 +137,7 @@ fn push(out: &mut Vec<RawTok>, text: &str, is_literal: bool, span: proc_macro2::
         text: text.to_string(),
         is_literal,
         line: start.line,
+        end_line: span.end().line.max(start.line),
         col: start.column,
     });
 }
@@ -377,6 +387,14 @@ mod tests {
         assert_eq!(
             ln("//! d\n/// d\nfn a() {\n    // c\n\n    1;\n}\n"),
             [3, 6, 7]
+        );
+    }
+
+    #[test]
+    fn multi_line_literal_lines_count() {
+        assert_eq!(
+            ln("fn a() {\n    let s = \"x\n y\n z\";\n}\n"),
+            [1, 2, 3, 4, 5]
         );
     }
 

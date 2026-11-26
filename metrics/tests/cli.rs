@@ -46,6 +46,13 @@ fn golden() {
 }
 
 #[test]
+fn no_high_cc_erosion_is_positive_zero() {
+    let dir = project(&[("src/lib.rs", b"pub fn a() {}\n")]);
+    let text = stdout(&run(&[path_str(dir.path())]));
+    assert!(text.contains("\"erosion\":0.0,"), "{text}");
+}
+
+#[test]
 fn deterministic() {
     assert_eq!(run(&[GOLDEN]).stdout, run(&[GOLDEN]).stdout);
 }

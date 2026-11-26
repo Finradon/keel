@@ -1,8 +1,15 @@
 id: empty-guard
 language: rust
-message: an emptiness check around a loop that already does nothing when empty
+message: an emptiness check around a loop over the same collection, which already does nothing when empty
 rule:
-  pattern: 'if !$V.is_empty() { for $P in $I { $$$B } }'
-  not:
-    has:
-      kind: else_clause
+  all:
+    - any:
+        - pattern: 'if !$V.is_empty() { for $P in $V { $$$B } }'
+        - pattern: 'if !$V.is_empty() { for $P in &$V { $$$B } }'
+        - pattern: 'if !$V.is_empty() { for $P in &mut $V { $$$B } }'
+        - pattern: 'if !$V.is_empty() { for $P in $V.iter() { $$$B } }'
+        - pattern: 'if !$V.is_empty() { for $P in $V.iter_mut() { $$$B } }'
+        - pattern: 'if !$V.is_empty() { for $P in $V.into_iter() { $$$B } }'
+    - not:
+        has:
+          kind: else_clause

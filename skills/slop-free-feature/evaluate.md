@@ -7,15 +7,24 @@ Tests filter and metrics rank. Never rank a candidate that fails a gate.
 Run these in each candidate's worktree yourself, in order, and stop a candidate at its first
 failure:
 
-1. **Gate files untouched:**
-   `git diff --quiet feat/<slug> cand/<slug>-x -- <gate paths> slop-metrics.toml <local rule dir> clippy.toml .clippy.toml rustfmt.toml .cargo/config.toml`
-   Also compare the `[lints]` and `[workspace.lints]` tables of every `Cargo.toml` between
-   the two branches, as tables rather than files (candidates may add dependencies). For example,
-   for each `Cargo.toml` path `p`:
-   `diff <(git show feat/<slug>:p | tq) <(git show cand/<slug>-x:p | tq)`, where `tq` is
-   `python3 -c 'import sys,tomllib,json; d=tomllib.load(sys.stdin.buffer); print(json.dumps([d.get("lints"), d.get("workspace",{}).get("lints")], sort_keys=True))'`.
-   Any difference is `fail:gate-edited`: these files are how the lint gate and the metrics are
-   configured, so editing them silences the gate or games the ranking.
+1. **Gate files untouched.** The gate files and the files that configure the lint gate and
+   the metrics must be the same on `feat/<slug>` and `cand/<slug>-x`:
+   ```bash
+   git diff --quiet feat/<slug> cand/<slug>-x -- <gate paths> slop-metrics.toml <local rule dir> \
+     ':(glob)**/clippy.toml' ':(glob)**/.clippy.toml' ':(glob)**/rustfmt.toml' \
+     ':(glob)**/.rustfmt.toml' ':(glob)**/.cargo/config' ':(glob)**/.cargo/config.toml'
+   ```
+   The `[lints]` and `[workspace.lints]` tables of every `Cargo.toml` must not change either.
+   Compare them as tables, not files, because candidates may add dependencies. With
+   `tq` = `python3 -c 'import sys,tomllib,json; d=tomllib.load(sys.stdin.buffer); print(json.dumps([d.get("lints"), d.get("workspace",{}).get("lints")], sort_keys=True))'`,
+   for each manifest in `git ls-tree -r --name-only cand/<slug>-x | grep -E '(^|/)Cargo.toml$'`:
+   - if it exists on `feat/<slug>`, `diff <(git show feat/<slug>:<path> | tq) <(git show cand/<slug>-x:<path> | tq)`
+     must print nothing;
+   - if the candidate added it (a new crate), its `tq` output must be `[null, null]` or
+     `[{"workspace": true}, null]`.
+
+   Any difference is `fail:gate-edited`: editing these files silences the gate or games the
+   ranking.
 2. **Format check:** the contract's format-check command, such as `cargo fmt --check`.
    Formatting is not fixed for the candidate.
 3. **Check and lint:** the contract's check and lint commands, with warnings treated as

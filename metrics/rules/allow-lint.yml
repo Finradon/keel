@@ -3,4 +3,6 @@ language: rust
 message: a lint is silenced instead of fixed
 rule:
   kind: attribute
-  regex: '^(allow|expect)\s*\('
+  any:
+    - regex: '^(allow|expect)\s*\('
+    - regex: '(?s)^cfg_attr\s*\(.*\b(allow|expect)\s*\('

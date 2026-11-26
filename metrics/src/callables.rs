@@ -43,7 +43,7 @@ pub fn callables(f: &ProdFile) -> Vec<Callable> {
                 .toks
                 .iter()
                 .filter(|t| !children.iter().any(|&(a, b)| (a..=b).contains(&pos(t))))
-                .map(|t| t.line)
+                .flat_map(RawTok::lines)
                 .collect();
             Callable {
                 path: f.path.clone(),

@@ -61,7 +61,7 @@ pub fn clone_lines(files: &[ProdFile]) -> BTreeSet<(PathBuf, usize)> {
         }
         for &(fi, start) in occurrences {
             for t in &streams[fi][start..start + K] {
-                lines.insert((files[fi].path.clone(), t.line));
+                lines.extend(t.lines().map(|line| (files[fi].path.clone(), line)));
             }
         }
     }
